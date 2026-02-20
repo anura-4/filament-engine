@@ -23,7 +23,7 @@ namespace filament
         {
             std::cout << "DEBUG: Default material not loaded, building from resources..." << std::endl;
             s_defaultMaterial = Material::Builder()
-                                    .package((void *)RESOURCES_SIMPLEUNLIT_DATA, RESOURCES_SIMPLEUNLIT_SIZE)
+                                    .package((void *)RESOURCES_RESOURCES_DATA, RESOURCES_RESOURCES_SIZE)
                                     .build(*engine);
             std::cout << "DEBUG: Default material loaded" << std::endl;
         }
@@ -87,8 +87,12 @@ namespace filament
         MaterialInstance *materialInstance = material->createInstance();
         std::cout << "DEBUG: MaterialInstance pointer: " << materialInstance << std::endl;
 
-        materialInstance->setParameter("color", math::float3{1.0f, 1.0f, 0.0f});  // BRIGHT YELLOW to test
-        std::cout << "DEBUG: Set color parameter to bright yellow" << std::endl;
+        materialInstance->setParameter("baseColor", math::float3{1.0f, 1.0f, 0.0f});  // BRIGHT YELLOW
+        materialInstance->setParameter("roughness", 0.4f);
+        materialInstance->setParameter("metallic", 0.0f);
+        materialInstance->setParameter("reflectance", 0.5f);
+        materialInstance->setParameter("emissive", math::float4{0.0f, 0.0f, 0.0f, 0.0f});
+        std::cout << "DEBUG: Set lit material parameters" << std::endl;
 
         utils::Entity entity = utils::EntityManager::get().create();
         std::cout << "DEBUG: Created entity: " << entity.getId() << std::endl;
@@ -170,20 +174,46 @@ namespace filament
             20, 21, 22,  20, 22, 23   // Left
         };
 
+        // Tangent-frame quaternions for per-face normals (required by lit material)
+        // Each quaternion (x,y,z,w) encodes the TBN frame: normal = q * (0,0,1) * q^-1
+        static const float S = 0.70710678f; // sqrt(2)/2
+        static float tangents[] = {
+            // Front face (z+): normal=(0,0,1)
+             0,  0,  0,  1,   0,  0,  0,  1,   0,  0,  0,  1,   0,  0,  0,  1,
+            // Back face (z-): normal=(0,0,-1)
+             0,  1,  0,  1e-4f,   0,  1,  0,  1e-4f,   0,  1,  0,  1e-4f,   0,  1,  0,  1e-4f,
+            // Top face (y+): normal=(0,1,0)
+            -S,  0,  0,  S,  -S,  0,  0,  S,  -S,  0,  0,  S,  -S,  0,  0,  S,
+            // Bottom face (y-): normal=(0,-1,0)
+             S,  0,  0,  S,   S,  0,  0,  S,   S,  0,  0,  S,   S,  0,  0,  S,
+            // Right face (x+): normal=(1,0,0)
+             0,  S,  0,  S,   0,  S,  0,  S,   0,  S,  0,  S,   0,  S,  0,  S,
+            // Left face (x-): normal=(-1,0,0)
+             0, -S,  0,  S,   0, -S,  0,  S,   0, -S,  0,  S,   0, -S,  0,  S,
+        };
+
         Material *material = getDefaultMaterial(engine);
         if (!material) return utils::Entity();
 
         MaterialInstance *materialInstance = material->createInstance();
-        materialInstance->setParameter("color", math::float3{1.0f, 1.0f, 0.0f});  // YELLOW
+        // Set lit material parameters
+        materialInstance->setParameter("baseColor", math::float3{1.0f, 1.0f, 0.0f});  // YELLOW
+        materialInstance->setParameter("roughness", 0.4f);
+        materialInstance->setParameter("metallic", 0.0f);
+        materialInstance->setParameter("reflectance", 0.5f);
+        materialInstance->setParameter("emissive", math::float4{0.0f, 0.0f, 0.0f, 0.0f});
 
-        // Create vertex buffer directly like triangle (not through helper)
+        // Create vertex buffer with positions and tangent-frame quaternions (for lit material)
         VertexBuffer *vertexBuffer = VertexBuffer::Builder()
             .vertexCount(24)
-            .bufferCount(1)
+            .bufferCount(2)
             .attribute(VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3, 0, 3 * sizeof(float))
+            .attribute(VertexAttribute::TANGENTS, 1, VertexBuffer::AttributeType::FLOAT4, 0, 4 * sizeof(float))
             .build(*engine);
         vertexBuffer->setBufferAt(*engine, 0,
             VertexBuffer::BufferDescriptor(vertices, sizeof(vertices), nullptr));
+        vertexBuffer->setBufferAt(*engine, 1,
+            VertexBuffer::BufferDescriptor(tangents, sizeof(tangents), nullptr));
 
         IndexBuffer *indexBuffer = IndexBuffer::Builder()
             .indexCount(36)
@@ -223,7 +253,11 @@ namespace filament
         if (!material) return utils::Entity();
 
         MaterialInstance *materialInstance = material->createInstance();
-        materialInstance->setParameter("color", math::float3{1.0f, 0.0f, 0.0f});  // RED
+        materialInstance->setParameter("baseColor", math::float3{1.0f, 0.0f, 0.0f});  // RED
+        materialInstance->setParameter("roughness", 0.4f);
+        materialInstance->setParameter("metallic", 0.0f);
+        materialInstance->setParameter("reflectance", 0.5f);
+        materialInstance->setParameter("emissive", math::float4{0.0f, 0.0f, 0.0f, 0.0f});
 
         // Create vertex buffer with FLOAT2 (like hellotriangle)
         VertexBuffer *vertexBuffer = VertexBuffer::Builder()

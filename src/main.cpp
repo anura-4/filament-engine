@@ -251,11 +251,14 @@ int main()
     scene->remove(cubeEntity);
     scene->remove(lightEntity);
     
-    // Destroy renderables to free MaterialInstances
+    // Destroy renderables and their MaterialInstances
     {
         auto& rcm = engine->getRenderableManager();
         if (rcm.hasComponent(cubeEntity)) {
+            auto ri = rcm.getInstance(cubeEntity);
+            auto* mi = rcm.getMaterialInstanceAt(ri, 0);
             rcm.destroy(cubeEntity);
+            engine->destroy(mi);
         }
     }
     
