@@ -1,0 +1,14 @@
+#ifndef RESOURCES_H_
+#define RESOURCES_H_
+
+#include <stdint.h>
+
+extern "C" {
+    extern const uint8_t RESOURCES_PACKAGE[];
+}
+
+#define RESOURCES_SIMPLEUNLIT_OFFSET 0
+#define RESOURCES_SIMPLEUNLIT_SIZE 17595
+#define RESOURCES_SIMPLEUNLIT_DATA (RESOURCES_PACKAGE + RESOURCES_SIMPLEUNLIT_OFFSET)
+
+#endif

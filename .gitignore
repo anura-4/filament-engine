@@ -1,0 +1,42 @@
+# Build outputs
+build/
+build_rdk/
+**/CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.ninja
+*.ninja_deps
+*.ninja_log
+
+# Visual Studio
+.vs/
+*.sln
+*.vcxproj*
+*.vcxproj.filters
+*.user
+*.opensdf
+*.sdf
+*.ipch
+*.pdb
+*.ilk
+*.obj
+*.exe
+*.dll
+*.lib
+
+# GCC/Clang
+*.o
+*.a
+*.so
+*.dylib
+
+# Logs
+*.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
+
+# CMake build presets
+CMakeUserPresets.json
