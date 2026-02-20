@@ -6,6 +6,12 @@ echo Filament Windows Build Script
 echo =========================================
 echo.
 
+if exist build (
+    echo Cleaning existing build directory...
+    rmdir /s /q build
+)
+echo.
+
 echo Configuring CMake for Windows...
 cmake -B build -S src -DPLATFORM=windows -DCMAKE_BUILD_TYPE=Release
 
