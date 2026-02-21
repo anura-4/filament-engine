@@ -86,9 +86,19 @@ int main()
     view->setScene(scene);
 
     Skybox* skybox = Skybox::Builder()
-                    .color({0.1f, 0.125f, 0.25f, 1.0f})  // DARK BLUE
+                    .color({0.2f, 0.25f, 0.3f, 1.0f})  // Neutral dark gray-blue
                     .build(*engine);
     scene->setSkybox(skybox);
+
+    // Indirect light (ambient) — required for PBR so unlit faces aren't black
+    // Band 0 spherical harmonic = constant ambient from all directions
+    static filament::math::float3 harmonics[9] = {};
+    harmonics[0] = {0.5f, 0.5f, 0.45f};  // Warm neutral ambient
+    IndirectLight* indirectLight = IndirectLight::Builder()
+        .irradiance(3, harmonics)
+        .intensity(30000.0f)
+        .build(*engine);
+    scene->setIndirectLight(indirectLight);
 
     // Configure view rendering options
     view->setPostProcessingEnabled(false);
@@ -124,10 +134,10 @@ int main()
     // Add a bright sun light to illuminate the cube
     utils::Entity lightEntity = utils::EntityManager::get().create();
     LightManager::Builder(LightManager::Type::SUN)
-        .color(Color::toLinear<ACCURATE>(sRGBColor(1.0f, 1.0f, 1.0f)))
-        .intensity(10000)
-        .direction({0.6f, -1.0f, 0.8f})
-        .castShadows(false)  // Disable shadows for simpler rendering
+        .color(Color::toLinear<ACCURATE>(sRGBColor(1.0f, 1.0f, 0.98f)))
+        .intensity(80000)
+        .direction({0.6f, -1.0f, -0.8f})
+        .castShadows(false)
         .build(*engine, lightEntity);
     scene->addEntity(lightEntity);
     
@@ -268,6 +278,7 @@ int main()
     // Cleanup material before destroying engine
     Primitives::cleanup(engine);
     
+    engine->destroy(indirectLight);
     engine->destroy(swapChain);
     engine->destroy(renderer);
     engine->destroy(skybox);
