@@ -167,6 +167,26 @@ Engine::Builder()
     .build();
 ```
 
+### IndirectLight (Ambient Lighting) — REQUIRED for Lit Materials
+
+Filament's PBR pipeline computes lighting from **two** sources: direct lights (SUN, POINT, etc.) and **indirect light** (image-based lighting / ambient). Without an `IndirectLight` set on the scene, faces not directly facing a light source will receive **zero** illumination and appear black.
+
+For a simple constant ambient (no IBL cubemap), use spherical harmonics band 0:
+
+```cpp
+#include <filament/IndirectLight.h>
+
+static filament::math::float3 harmonics[9] = {};
+harmonics[0] = {0.5f, 0.5f, 0.45f};  // Warm neutral ambient color
+IndirectLight* indirectLight = IndirectLight::Builder()
+    .irradiance(3, harmonics)
+    .intensity(30000.0f)            // ~outdoor ambient lux
+    .build(*engine);
+scene->setIndirectLight(indirectLight);
+```
+
+**Typical sun intensity**: 80,000–110,000 lux for outdoor scenes. Values like 10,000 will look dim.
+
 - **Feature Level 1** is used on both platforms for compatibility
 - The GPU may report a higher backend feature level (e.g., FL3 on Windows), but the engine is capped at FL1
 - Materials compiled with default matc flags (all feature levels) work fine — matc embeds shaders for all levels
@@ -228,10 +248,11 @@ Filament requires strict destruction ordering or it will assert:
 3. Destroy RenderableManager components (`rcm.destroy()`)
 4. Destroy entities (`engine->destroy()`)
 5. Destroy Material (`Primitives::cleanup()`)
-6. Destroy SwapChain, Renderer, Skybox, View, Scene
-7. Destroy Camera component, then Camera entity
-8. Destroy Engine (`Engine::destroy()`)
-9. RDK only: delete custom platform, then `Platform::shutdown()`
+6. Destroy IndirectLight (`engine->destroy(indirectLight)`)
+7. Destroy SwapChain, Renderer, Skybox, View, Scene
+8. Destroy Camera component, then Camera entity
+9. Destroy Engine (`Engine::destroy()`)
+10. RDK only: delete custom platform, then `Platform::shutdown()`
 
 ---
 
@@ -244,7 +265,8 @@ main.cpp:
   createSwapChain()          → Link to native window
   createRenderer()           → Set clear color
   createView() + Scene       → Configure viewport, camera, skybox
-  LightManager::Builder()    → Add SUN light
+  IndirectLight::Builder()   → Set ambient/IBL (REQUIRED for lit materials)
+  LightManager::Builder()    → Add SUN light (intensity ~80000 for outdoor)
   Primitives::createCube()   → Build geometry + material + renderable
 
   RENDER LOOP:
@@ -265,6 +287,7 @@ main.cpp:
 | `"could not parse material package"` | Double-wrapped resgen output OR matc `-l 1` flag | Use single resgen call, no `-l` flag |
 | `setParameter()` crash | Parameter name doesn't match `.mat` file | Names must be exact: `baseColor` not `color` for lit materials |
 | Black cube with lit material | Missing TANGENTS vertex attribute | Add FLOAT4 tangent quaternions as buffer 1 |
+| Very dark cube, only specular hints visible | No `IndirectLight` on scene — PBR ambient term is zero | Add `IndirectLight` with spherical harmonics (see Engine Configuration section) |
 | `"destroying material but N instances alive"` | MaterialInstance not destroyed before Material | Destroy MI via RenderableManager before cleanup |
 | RDK Wayland crash (`wl_proxy_set_queue`) | Multi-threaded Filament + non-thread-safe Wayland | Use FilamentPlatformRDK (synchronous mode) |
 
