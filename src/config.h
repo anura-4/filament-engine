@@ -21,6 +21,7 @@
 #include <filament/Material.h>
 #include <filament/MaterialInstance.h>
 #include <filament/LightManager.h>
+#include <filament/IndirectLight.h>
 #include <filament/RenderableManager.h>
 #include <filament/TransformManager.h>
 #include <backend/DriverEnums.h>
