@@ -29,8 +29,11 @@ The `PLATFORM_RDK` preprocessor define is set only for the RDK build. Code uses 
 ```
 filament-engine/
 ├── build_and_run.bat          # Full clean build + run for Windows
-├── build_rdk.sh               # Build script for RDK platform
-├── run_rdk_debug.sh           # Run on RDK with debug output
+├── build_rdk.sh               # RDK cross-compile + package (clean build, tar.gz output)
+├── run_rdk_debug.sh           # Run on RDK with debug/gdb/core dump modes
+├── run_filament.sh            # Device-side runner (deployed alongside binary)
+├── assets/
+│   └── glb/                   # glTF binary model files (copied to build output)
 ├── src/
 │   ├── CMakeLists.txt         # Main build config (platform selection, linking)
 │   ├── config.h               # Common includes (Filament headers, GLFW, Platform)
@@ -38,6 +41,9 @@ filament-engine/
 │   ├── primitives/
 │   │   ├── Primitives.h       # Geometry creation API
 │   │   └── Primitives.cpp     # Cube/triangle creation, material loading, vertex data
+│   ├── gltf/
+│   │   ├── GltfLoader.h       # glTF/GLB asset loading API (ubershader material provider)
+│   │   └── GltfLoader.cpp     # Asset loading: MaterialProvider, AssetLoader, ResourceLoader
 │   ├── platform/
 │   │   ├── Platform.h         # Abstract platform interface (init, shutdown, poll, etc.)
 │   │   ├── windows/
@@ -58,12 +64,18 @@ filament-engine/
 │       └── RDK/
 │           ├── resources.c           # RDK-compiled material resources
 │           └── resources.h           # RDK resource symbols
+├── cmake/
+│   └── rdk-toolchain.cmake    # CMake toolchain file for ARM32 cross-compilation
 ├── dependencies/
 │   ├── windows/
 │   │   ├── FILAMENT/                 # Filament SDK (headers + static libs)
 │   │   └── GLFW/                     # GLFW headers + lib
 │   └── rdk/
-│       └── FILAMENT/                 # Filament SDK for ARM32
+│       └── FILAMENT/
+│           ├── include/              # Filament C++ headers
+│           ├── lib/                  # All static .a libraries (link target directory)
+│           ├── libs/                 # SDK bundled libs (subdirs, copied to lib/)
+│           └── third_party/          # Third-party deps (draco, stb, meshoptimizer, etc.)
 └── DOCS/                             # Filament tool documentation (matinfo, filamesh, etc.)
 ```
 
@@ -71,7 +83,12 @@ filament-engine/
 
 ## Material System
 
-### Currently Active Material: `simpleLit.mat`
+The project uses **two** material approaches:
+
+1. **Custom compiled materials** (for primitives) — Hand-written `.mat` files compiled with `matc`/`resgen`, loaded via `RESOURCES_RESOURCES_DATA` in `Primitives.cpp`. Parameters are set manually via `setParameter()`.
+2. **Ubershader provider** (for glTF models) — Uses Filament's built-in `createUbershaderProvider()` with the pre-compiled `UBERARCHIVE_DEFAULT_DATA`/`UBERARCHIVE_DEFAULT_SIZE` archive. This automatically handles all PBR materials embedded in `.glb` files — no manual material compilation or parameter setup needed. See the glTF section below.
+
+### Custom Material: `simpleLit.mat` (used by Primitives)
 
 ```
 material {
@@ -127,6 +144,52 @@ Material::Builder()
 | `simpleUnlit.mat` | `unlit` | color | Simpler, no lighting needed, param is `color` not `baseColor` |
 
 To switch: edit `ACTIVE_MATERIAL` in `compile_materials.bat`, recompile, and update `setParameter()` calls in `Primitives.cpp`.
+
+---
+
+## glTF / GLB Asset Loading
+
+The project supports loading 3D models from `.glb` (glTF binary) files using Filament's `gltfio` library. Unlike the custom primitives (which use hand-compiled `.mat` materials), glTF loading uses Filament's **ubershader provider** — a pre-compiled material archive that automatically handles all standard PBR materials embedded in glTF files without any manual material compilation.
+
+### GltfLoader Architecture
+
+Located in `src/gltf/GltfLoader.h` and `GltfLoader.cpp`. Uses lazy-initialized static members:
+
+- **MaterialProvider**: `createUbershaderProvider()` — uses Filament's built-in ubershader archive (`UBERARCHIVE_DEFAULT_DATA`/`UBERARCHIVE_DEFAULT_SIZE`). This replaces the need for custom `.mat` files — the ubershader handles all glTF PBR material variants (metallic-roughness, specular-glossiness, unlit, etc.) automatically
+- **AssetLoader**: Creates `FilamentAsset` from raw glTF byte buffers
+- **TextureProvider**: `createStbProvider()` — handles `image/png` and `image/jpeg` textures via stb
+- **ResourceLoader**: Loads GPU resources (meshes, textures) into the Filament engine
+
+### Usage
+
+```cpp
+#include "gltf/GltfLoader.h"
+FilamentAsset* asset = GltfLoader::loadFromFile(engine, "assets/glb/model.glb");
+// Add asset entities to scene:
+const utils::Entity* entities = asset->getEntities();
+scene->addEntities(entities, asset->getEntityCount());
+```
+
+### Required Libraries for glTF
+
+glTF loading pulls in several dependencies beyond core Filament:
+
+| Library | Purpose |
+|---------|---------|
+| `gltfio_core` | Core glTF loading, AssetLoader, ResourceLoader |
+| `uberarchive` | Built-in ubershader material archive |
+| `uberzlib` | Zlib decompression for uber archive |
+| `ktxreader` | KTX/KTX2 texture format support |
+| `image` | Image processing utilities |
+| `stb` | STB image loading (PNG, JPEG) |
+| `dracodec` | Draco mesh decompression |
+| `meshoptimizer` | Mesh optimization / decoding |
+| `basis_transcoder` | Basis Universal texture transcoding |
+| `mikktspace` | MikkTSpace tangent generation |
+
+### Asset Files
+
+Place `.glb` files in `assets/glb/`. The build system copies the `assets/` directory to the output folder via a CMake `POST_BUILD` custom command.
 
 ---
 
@@ -237,6 +300,39 @@ After recompiling materials, you must rebuild the project (`cmake --build build 
 ./build_rdk.sh
 ```
 
+The build script:
+1. Sources the RDK SDK environment (`/usr/local/rdk/sdk/llama-aml-kirkstone/environment-setup-armv7at2hf-neon-rdk-linux-gnueabi`)
+2. Performs a **clean build** (`rm -rf build_rdk`) every time — avoids stale CMake cache issues
+3. Cross-compiles for ARM32 using `cmake/rdk-toolchain.cmake`
+4. Packages deployment artifacts into `build_rdk/filament_rdk.tar.gz`
+
+### RDK Deployment
+
+The tar.gz package contains: `filament_test` (binary) + `assets/` (glb models) + `run_filament.sh` (runner).
+
+```bash
+# Copy to device
+scp build_rdk/filament_rdk.tar.gz root@<device-ip>:/tmp/
+
+# On the device
+cd /tmp && tar xzf filament_rdk.tar.gz && rm filament_rdk.tar.gz
+./run_filament.sh
+```
+
+### RDK Device Runner (`run_filament.sh`)
+
+The device-side runner script handles all the environment setup:
+
+1. **Remount /tmp** with exec permissions (required for sideloading, `/tmp` is `noexec` by default)
+2. **Mali GPU symlink**: Device has `/usr/lib/libmali.so` (lowercase) but binary expects `libMali.so` (uppercase). Script creates a symlink in its own directory since `/usr/lib` is **read-only**
+3. **Environment variables**: Sets `XDG_RUNTIME_DIR=/tmp`, `WAYLAND_DISPLAY=wayland-0`, and `LD_LIBRARY_PATH` including the script directory (for the Mali symlink)
+4. **App lifecycle**: Stops any previous instance via `appsservicectl stop`, then launches via `appsservicectl start-shell-app`
+
+```bash
+# App launch mechanism on RDK
+appsservicectl start-shell-app "filament" -- /tmp/filament_test
+```
+
 ---
 
 ## Cleanup / Shutdown Order
@@ -290,6 +386,12 @@ main.cpp:
 | Very dark cube, only specular hints visible | No `IndirectLight` on scene — PBR ambient term is zero | Add `IndirectLight` with spherical harmonics (see Engine Configuration section) |
 | `"destroying material but N instances alive"` | MaterialInstance not destroyed before Material | Destroy MI via RenderableManager before cleanup |
 | RDK Wayland crash (`wl_proxy_set_queue`) | Multi-threaded Filament + non-thread-safe Wayland | Use FilamentPlatformRDK (synchronous mode) |
+| RDK `undefined reference` linker errors | Circular dependencies between static `.a` libs | Wrap Filament libs in `-Wl,--start-group` / `-Wl,--end-group` |
+| RDK `cannot find -l<lib>` | `.a` file missing from `lib/` directory | Copy from `libs/` or `third_party/` subdirectories into `lib/` |
+| RDK 0KB binary after "successful" build | Stale CMake cache from previous config | Use `rm -rf build_rdk` for clean builds (already done in `build_rdk.sh`) |
+| RDK `libMali.so: cannot open` | Device has lowercase `libmali.so`, binary expects `libMali.so` | `run_filament.sh` creates symlink in script dir + sets `LD_LIBRARY_PATH` |
+| RDK `App with given id already running` | Previous instance not stopped | `run_filament.sh` calls `appsservicectl stop` before start |
+| RDK `/tmp` permission denied | `/tmp` mounted `noexec` by default on RDK | `run_filament.sh` remounts with `exec` permission |
 
 ---
 
@@ -297,7 +399,34 @@ main.cpp:
 
 Core: `filament`, `backend`, `bluegl`, `bluevk`, `filabridge`, `filaflat`, `utils`, `geometry`, `smol-v`, `ibl`, `abseil`, `shaders`, `zstd`, `matdbg`
 
-System: `glfw3_mt`, `opengl32`, `gdi32`, `user32`, `shell32`
+glTF: `gltfio_core`, `uberarchive`, `uberzlib`, `stb`, `ktxreader`, `basis_transcoder`, `image`, `dracodec`, `meshoptimizer`
+
+System: `glfw3_mt`, `opengl32`, `gdi32`, `user32`, `shell32`, `shlwapi`
+
+---
+
+## Filament Libraries Linked (RDK)
+
+**CRITICAL**: RDK uses static `.a` libraries with circular dependencies. All Filament/third-party libs MUST be wrapped in `-Wl,--start-group` / `-Wl,--end-group` in `CMakeLists.txt`, otherwise you get `undefined reference` linker errors.
+
+Inside `--start-group`:
+- Core: `filament`, `backend`, `filabridge`, `filaflat`, `utils`, `geometry`, `math`, `ibl`
+- glTF: `gltfio_core`, `uberarchive`, `uberzlib`, `ktxreader`, `image`
+- Third-party: `dracodec`, `stb`, `meshoptimizer`, `basis_transcoder`, `mikktspace`
+
+Outside group (system): `wayland-client`, `wayland-egl`, `westeros_simpleshell_client`, `EGL`, `GLESv2`, `zstd`, `pthread`, `dl`
+
+### RDK Library Management
+
+The RDK Filament SDK ships libraries in multiple locations:
+
+| Location | Contents |
+|----------|----------|
+| `dependencies/rdk/FILAMENT/lib/` | **Link target directory** — all `.a` files must be here for CMake to find them |
+| `dependencies/rdk/FILAMENT/libs/` | SDK-bundled libs in subdirectories (uberarchive, uberzlib, ktxreader, image) |
+| `dependencies/rdk/FILAMENT/third_party/` | Third-party deps in subdirectories (draco, stb, meshoptimizer, basis_transcoder, mikktspace) |
+
+When new libraries are needed, copy the `.a` file from `libs/` or `third_party/` subdirectories into `lib/` and add them to `CMakeLists.txt`.
 
 ---
 
