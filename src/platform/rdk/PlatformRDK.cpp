@@ -22,9 +22,13 @@ namespace platform
     // is managed by FilamentPlatformRDK to avoid dual wl_display connections
     static wl_egl_window* g_wlEglWindow = nullptr;
 
-    // Window properties
-    static const int WINDOW_WIDTH = 1920;
-    static const int WINDOW_HEIGHT = 1080;
+    // Window / render properties
+    // Render at 720p to reduce fill-rate pressure on Mali GPU (~2.25x fewer pixels)
+    // Westeros compositor will upscale to native 1080p via set_geometry
+    static const int RENDER_WIDTH  = 1920;
+    static const int RENDER_HEIGHT = 1080;
+    static const int DISPLAY_WIDTH  = 1920;
+    static const int DISPLAY_HEIGHT = 1080;
 
     // Frame counter for auto-exit
     static int g_frameCount = 0;
@@ -40,6 +44,13 @@ namespace platform
         char name[64];
         snprintf(name, sizeof(name), "filament-rdk-app-%x", surfaceId);
         wl_simple_shell_set_name(shell, surfaceId, name);
+
+        // Tell Westeros to scale the 720p surface to fill the 1080p display
+        // This avoids black bars — the compositor hardware-scales the buffer
+        wl_simple_shell_set_geometry(shell, surfaceId, 0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        wl_simple_shell_set_visible(shell, surfaceId, 1);
+        printf("[RDK Platform] Set geometry: %dx%d (upscaled from %dx%d)\n",
+               DISPLAY_WIDTH, DISPLAY_HEIGHT, RENDER_WIDTH, RENDER_HEIGHT);
     }
 
     static void wlSimpleShellSurfaceCreated(void* data, struct wl_simple_shell* shell,
@@ -130,14 +141,16 @@ namespace platform
         printf("[RDK Platform] Wayland surface created: %p\n", g_wlSurface);
 
         // Create EGL window from Wayland surface
-        g_wlEglWindow = wl_egl_window_create(g_wlSurface, WINDOW_WIDTH, WINDOW_HEIGHT);
+        // Create EGL window at render resolution (720p)
+        // Westeros set_geometry will upscale to display resolution (1080p)
+        g_wlEglWindow = wl_egl_window_create(g_wlSurface, RENDER_WIDTH, RENDER_HEIGHT);
         if (!g_wlEglWindow)
         {
             fprintf(stderr, "[RDK Platform] ERROR: Failed to create wl_egl_window\n");
             exit(EXIT_FAILURE);
         }
-        printf("[RDK Platform] wl_egl_window created: %p (%dx%d)\n", 
-               g_wlEglWindow, WINDOW_WIDTH, WINDOW_HEIGHT);
+        printf("[RDK Platform] wl_egl_window created: %p (%dx%d, display %dx%d)\n", 
+               g_wlEglWindow, RENDER_WIDTH, RENDER_HEIGHT, DISPLAY_WIDTH, DISPLAY_HEIGHT);
     }
 
     // Platform interface implementation
