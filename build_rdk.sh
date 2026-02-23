@@ -38,6 +38,10 @@ echo ""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLCHAIN_FILE="${SCRIPT_DIR}/cmake/rdk-toolchain.cmake"
 
+# Clean previous build
+echo "Cleaning previous build..."
+rm -rf build_rdk
+
 # Configure with CMake
 echo "Configuring CMake for RDK..."
 echo "Toolchain file: ${TOOLCHAIN_FILE}"
@@ -68,13 +72,25 @@ if [ -f "build_rdk/filament_test" ]; then
     echo "Dependencies:"
     $READELF -d build_rdk/filament_test | grep NEEDED || echo "  (static binary or readelf not available)"
     echo ""
+
+    # Package for deployment
+    echo "Packaging for deployment..."
+    rm -rf build_rdk/deploy
+    mkdir -p build_rdk/deploy
+    cp build_rdk/filament_test build_rdk/deploy/
+    cp -r build_rdk/assets build_rdk/deploy/
+    cp run_filament.sh build_rdk/deploy/
+    chmod +x build_rdk/deploy/run_filament.sh
+    cd build_rdk && tar czf filament_rdk.tar.gz -C deploy . && cd ..
+    echo "Package created: build_rdk/filament_rdk.tar.gz ($(ls -lh build_rdk/filament_rdk.tar.gz | awk '{print $5}'))"
+    echo ""
+
     echo "To deploy to RDK device:"
-    echo "  scp build_rdk/filament_test root@<rdk-device-ip>:/tmp/"
+    echo "  scp build_rdk/filament_rdk.tar.gz root@<rdk-device-ip>:/tmp/"
     echo ""
     echo "To run on RDK device:"
-    echo "  export XDG_RUNTIME_DIR=/tmp"
-    echo "  cd /tmp"
-    echo "  ./filament_test"
+    echo "  cd /tmp && tar xzf filament_rdk.tar.gz && rm filament_rdk.tar.gz"
+    echo "  ./run_filament.sh"
 else
     echo "ERROR: Binary not found at build_rdk/filament_test"
     exit 1

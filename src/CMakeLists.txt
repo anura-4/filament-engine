@@ -13,10 +13,12 @@ set(DEPS ${CMAKE_SOURCE_DIR}/../dependencies)
 # Common sources (platform-independent)
 set(COMMON_SOURCES
     config.h 
-    main.cpp 
     primitives/Primitives.h
     primitives/Primitives.cpp
     platform/Platform.h
+    gltf/GltfLoader.h
+    gltf/GltfLoader.cpp
+    main.cpp 
 )
 
 # Platform-specific sources
@@ -92,6 +94,16 @@ if(PLATFORM STREQUAL "windows")
         gdi32 
         user32 
         shell32
+        shlwapi
+        gltfio_core
+        uberarchive
+        uberzlib
+        stb
+        ktxreader
+        basis_transcoder
+        image
+        dracodec
+        meshoptimizer
     )
     
 elseif(PLATFORM STREQUAL "rdk")
@@ -109,7 +121,9 @@ elseif(PLATFORM STREQUAL "rdk")
     )
     
     # Link Filament libraries (static .a files)
+    # Use --start-group/--end-group to resolve circular dependencies between static libs
     target_link_libraries(filament_test PRIVATE
+        -Wl,--start-group
         # Filament core libraries
         filament
         backend
@@ -119,6 +133,19 @@ elseif(PLATFORM STREQUAL "rdk")
         geometry
         math
         ibl
+        # glTF loading libraries
+        gltfio_core
+        uberarchive
+        uberzlib
+        ktxreader
+        image
+        # Third-party dependencies (required by gltfio_core and geometry)
+        dracodec
+        stb
+        meshoptimizer
+        basis_transcoder
+        mikktspace
+        -Wl,--end-group
         # System libraries for Wayland/EGL
         wayland-client
         wayland-egl
@@ -132,4 +159,11 @@ elseif(PLATFORM STREQUAL "rdk")
         dl
     )
 endif()
+
+add_custom_command(TARGET filament_test POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/../assets"
+        "$<TARGET_FILE_DIR:filament_test>/assets"
+    COMMENT "Copying assets to output directory"
+)
 
