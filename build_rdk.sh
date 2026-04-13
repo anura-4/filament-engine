@@ -73,8 +73,8 @@ if [ -f "build_rdk/filament_test" ]; then
     $READELF -d build_rdk/filament_test | grep NEEDED || echo "  (static binary or readelf not available)"
     echo ""
 
-    # Package for deployment
-    echo "Packaging for deployment..."
+    # Package for sideload deployment (tar.gz)
+    echo "Packaging for sideload deployment..."
     rm -rf build_rdk/deploy
     mkdir -p build_rdk/deploy
     cp build_rdk/filament_test build_rdk/deploy/
@@ -82,15 +82,34 @@ if [ -f "build_rdk/filament_test" ]; then
     cp run_filament.sh build_rdk/deploy/
     chmod +x build_rdk/deploy/run_filament.sh
     cd build_rdk && tar czf filament_rdk.tar.gz -C deploy . && cd ..
-    echo "Package created: build_rdk/filament_rdk.tar.gz ($(ls -lh build_rdk/filament_rdk.tar.gz | awk '{print $5}'))"
+    echo "Sideload package: build_rdk/filament_rdk.tar.gz ($(ls -lh build_rdk/filament_rdk.tar.gz | awk '{print $5}'))"
     echo ""
 
-    echo "To deploy to RDK device:"
-    echo "  scp build_rdk/filament_rdk.tar.gz root@<rdk-device-ip>:/tmp/"
+    # Package as RDK widget (.wgt)
+    echo "Packaging RDK widget..."
+    WIDGET_DIR="${SCRIPT_DIR}/widget/filament.engine"
+    rm -rf build_rdk/widget_staging
+    mkdir -p build_rdk/widget_staging
+    # Copy widget metadata
+    cp "${WIDGET_DIR}/config.xml" build_rdk/widget_staging/
+    cp "${WIDGET_DIR}/start-filament.sh" build_rdk/widget_staging/
+    [ -f "${WIDGET_DIR}/icon.png" ] && cp "${WIDGET_DIR}/icon.png" build_rdk/widget_staging/
+    chmod +x build_rdk/widget_staging/start-filament.sh
+    # Copy binary and assets into widget
+    cp build_rdk/filament_test build_rdk/widget_staging/
+    cp -r build_rdk/assets build_rdk/widget_staging/
+    # Create .wgt (zip archive with .wgt extension)
+    cd build_rdk/widget_staging && zip -r ../filament.engine.wgt . && cd ../..
+    echo "Widget package: build_rdk/filament.engine.wgt ($(ls -lh build_rdk/filament.engine.wgt | awk '{print $5}'))"
     echo ""
-    echo "To run on RDK device:"
+
+    echo "=== Sideload Deployment ==="
+    echo "  scp build_rdk/filament_rdk.tar.gz root@<rdk-device-ip>:/tmp/"
     echo "  cd /tmp && tar xzf filament_rdk.tar.gz && rm filament_rdk.tar.gz"
     echo "  ./run_filament.sh"
+    echo ""
+    echo "=== Widget Deployment ==="
+    echo "  Install filament.engine.wgt via your RDK widget manager/portal"
 else
     echo "ERROR: Binary not found at build_rdk/filament_test"
     exit 1

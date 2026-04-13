@@ -70,14 +70,14 @@ int main()
     void *nativeWindow = platform::Platform::getNativeWindow();
     printf("DEBUG: Native window handle: %p\n", nativeWindow);
 
-    SwapChain *swapChain = engine->createSwapChain(nativeWindow);
+    SwapChain *swapChain = engine->createSwapChain(nativeWindow, SwapChain::CONFIG_TRANSPARENT);
     printf("DEBUG: SwapChain created: %p\n", swapChain);
 
     Renderer *renderer = engine->createRenderer();
 
     // Set clear options - BRIGHT WHITE to test SwapChain presentation
     Renderer::ClearOptions clearOptions;
-    clearOptions.clearColor = {0.1f, 0.1f, 0.1f, 1.0f}; // WHITE
+    clearOptions.clearColor = {0.0f, 0.0f, 0.0f, 0.0f}; // WHITE
     clearOptions.clear = true;
     clearOptions.discard = true;
     renderer->setClearOptions(clearOptions);
@@ -87,7 +87,7 @@ int main()
     view->setScene(scene);
 
     Skybox *skybox = Skybox::Builder()
-                         .color({0.2f, 0.25f, 0.3f, 1.0f}) // Neutral dark gray-blue
+                         .color({0.0f, 0.0f, 0.0f, 0.0f}) // Neutral dark gray-blue
                          .build(*engine);
     scene->setSkybox(skybox);
 
@@ -98,7 +98,7 @@ int main()
     IndirectLight *indirectLight = IndirectLight::Builder()
 #ifdef PLATFORM_RDK
                                        .irradiance(1, harmonics)  // Band 1 only — cheaper SH evaluation on Mali
-                                       .intensity(30000.0f)       // Lower intensity reduces IBL workload
+                                       .intensity(90000.0f)       // Lower intensity reduces IBL workload
 #else
                                        .irradiance(3, harmonics)
                                        .intensity(50000.0f)
@@ -122,7 +122,7 @@ int main()
 
     Camera *camera = engine->createCamera(utils::EntityManager::get().create());
    
-    camera->lookAt({0, 0.25, 0.5}, {0, 0, 0}, {0, 1, 0});
+    camera->lookAt({0, 0.25, 1}, {0, 0, 0}, {0, 1, 0});
     view->setCamera(camera);
 
 #ifdef PLATFORM_RDK
@@ -145,22 +145,21 @@ int main()
 
     std::cout << "Camera: PERSPECTIVE projection, FOV=45" << std::endl;
 
-    // Remove light for unlit material - not needed
     // Add a bright sun light to illuminate the cube
     utils::Entity lightEntity = utils::EntityManager::get().create();
     LightManager::Builder(LightManager::Type::SUN)
         .color(Color::toLinear<ACCURATE>(sRGBColor(1.0f, 1.0f, 0.98f)))
 #ifdef PLATFORM_RDK
-        .intensity(60000)   // Lower intensity — reduces specular highlight complexity on Mali
+        .intensity(90000)   // Lower intensity — reduces specular highlight complexity on Mali
 #else
-        .intensity(80000)
+        .intensity(90000)
 #endif
         .direction({0.6f, -1.0f, -0.8f})
         .castShadows(false)
         .build(*engine, lightEntity);
     scene->addEntity(lightEntity);
 
-    FilamentAsset *asset = GltfLoader::loadFromFile(engine, "assets/glb/test2.glb");
+    FilamentAsset *asset = GltfLoader::loadFromFile(engine, "assets/glb/test3.glb");
 
     if (asset == nullptr)
     {

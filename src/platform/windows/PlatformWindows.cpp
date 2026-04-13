@@ -26,6 +26,7 @@ namespace platform
         // Let Filament manage its own OpenGL context via BlueGL
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+        glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
 
         g_window = glfwCreateWindow(800, 600, "Filament Test", nullptr, nullptr);
         if (!g_window)

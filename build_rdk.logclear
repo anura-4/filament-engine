@@ -1,0 +1,47 @@
+=========================================
+Filament RDK Build Script
+=========================================
+Sourcing RDK SDK environment...
+Toolchain configured:
+  CC: arm-rdk-linux-gnueabi-gcc  -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=hard --sysroot=/usr/local/rdk/sdk/llama-aml-kirkstone/sysroots/armv7at2hf-neon-rdk-linux-gnueabi
+  CXX: arm-rdk-linux-gnueabi-g++  -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=hard --sysroot=/usr/local/rdk/sdk/llama-aml-kirkstone/sysroots/armv7at2hf-neon-rdk-linux-gnueabi
+  SYSROOT: /usr/local/rdk/sdk/llama-aml-kirkstone/sysroots/armv7at2hf-neon-rdk-linux-gnueabi
+
+Configuring CMake for RDK...
+Toolchain file: /media/sf_Blue-Sky/filament-engine/cmake/rdk-toolchain.cmake
+-- RDK Toolchain Configuration:
+--   System: Linux armv7
+--   C Compiler: arm-rdk-linux-gnueabi-gcc
+--   CXX Compiler: arm-rdk-linux-gnueabi-g++
+--   Sysroot: /usr/local/rdk/sdk/llama-aml-kirkstone/sysroots/armv7at2hf-neon-rdk-linux-gnueabi
+--   Build Type: Release
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /media/sf_Blue-Sky/filament-engine/build_rdk
+
+Building...
+Consolidate compiler generated dependencies of target filament_test
+[100%] Built target filament_test
+
+=========================================
+Build Complete!
+=========================================
+Binary location: build_rdk/filament_test
+
+Binary info:
+build_rdk/filament_test: empty
+
+Binary size:
+-rwxrwx--- 1 root vboxsf 0 Feb 22 22:22 build_rdk/filament_test
+
+Dependencies:
+readelf: Error: build_rdk/filament_test: Failed to read file's magic number
+  (static binary or readelf not available)
+
+To deploy to RDK device:
+  scp build_rdk/filament_test root@<rdk-device-ip>:/tmp/
+
+To run on RDK device:
+  export XDG_RUNTIME_DIR=/tmp
+  cd /tmp
+  ./filament_test

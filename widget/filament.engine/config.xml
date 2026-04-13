@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.bskyb.com/ns/widgets" version="2.0">
+    <name short="com.sky.filament.example" version="1.0">com.sky.filament.example</name>
+    <icon src="icon.png" type="image/png"/>
+    <content src="start-filament.sh" type="application/system">
+        <platformFilters>
+        </platformFilters>
+    </content>    
+    <capabilities>
+        <capability name="local-services-2"/>
+        <capability name="wan-lan"/>
+        <capability name="dbus-ipc"/>
+        <capability name="as-player"/>
+        <capability name="memory-intensive"/>
+        <capability name="voice-disabled"/>
+        <capability name="storage"/>
+     </capabilities>
+</widget>
